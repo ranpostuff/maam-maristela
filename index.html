@@ -3,24 +3,39 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Bubble Sheet Maker &amp; Scanner</title>
 <style>
-:root{--bg:#f6f6f4;--fg:#1d1d1b;--card:#fff;--ac:#2563eb;--bd:#d8d8d4;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#18181a;--fg:#ececea;--card:#232326;--ac:#6b9bff;--bd:#3a3a3e;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#18181a;--fg:#ececea;--card:#232326;--ac:#6b9bff;--bd:#3a3a3e;color-scheme:dark}
+:root{--bg:#eef3fb;--card:#fff;--fg:#0f1b33;--mut:#5b6b88;--ac:#1f56c4;--bd:#d3def0;--soft:#e3ecfb;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b1220;--card:#111c33;--fg:#e6edfa;--mut:#93a4c4;--ac:#3b7bf0;--bd:#253452;--soft:#172544;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0b1220;--card:#111c33;--fg:#e6edfa;--mut:#93a4c4;--ac:#3b7bf0;--bd:#253452;--soft:#172544;color-scheme:dark}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
-body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
 main{max-width:900px;margin:0 auto;padding:16px}
-h1{font-size:20px;margin:0 0 12px}
-.tabs{display:flex;gap:8px;margin-bottom:12px}
-button,.btn{background:var(--card);color:var(--fg);border:1px solid var(--bd);border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer}
-button.on,button.pri,.btn.pri{background:var(--ac);color:#fff;border-color:var(--ac)}
-.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:12px}
+h1{font-size:20px;margin:0}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.tabs{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+button,.btn{background:var(--ac);color:#fff;border:1.5px solid var(--ac);border-radius:10px;padding:8px 16px;font:600 14px/1.4 inherit;cursor:pointer;display:inline-block}
+button.ghost{background:transparent;color:var(--ac)}
+button.sm{padding:3px 10px;font-size:12px}
+button:disabled{opacity:.45;cursor:default}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:12px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-textarea,input[type=text]{width:100%;background:var(--bg);color:var(--fg);border:1px solid var(--bd);border-radius:8px;padding:8px;font:13px ui-monospace,monospace}
-input[type=number]{width:60px;background:var(--bg);color:var(--fg);border:1px solid var(--bd);border-radius:8px;padding:7px}
+input,select,textarea{background:var(--bg);color:var(--fg);border:1px solid var(--bd);border-radius:10px;padding:8px 10px;font:inherit;max-width:100%}
+textarea{width:100%;box-sizing:border-box;font:13px ui-monospace,monospace}
+input[type=number]{width:64px}
+small,.mut{color:var(--mut)}
+.pill{font-size:12px;color:var(--mut);background:var(--soft);padding:4px 10px;border-radius:99px}
+.hide{display:none!important}
 #sheetBox svg,#cv{max-width:100%;height:auto;display:block;margin:auto;background:#fff;border-radius:6px}
-.hide{display:none}
 #out{white-space:pre-wrap;font:13px ui-monospace,monospace;margin-top:8px}
-small{opacity:.7}
+.li{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--bd)}
+.li:last-child{border:0}
+.id{font:600 13px ui-monospace,monospace;background:var(--soft);color:var(--ac);padding:2px 8px;border-radius:6px}
+.rb{flex:1;height:10px;background:var(--soft);border-radius:6px;overflow:hidden}.rb i{display:block;height:100%;background:var(--ac)}
+.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:6px;margin-top:10px}
+.chip{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:5px 8px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);cursor:pointer;user-select:none;font:13px ui-monospace,monospace}
+.chip i{font-style:normal;color:var(--mut)}.chip b{color:var(--ac);font-size:15px}.chip.e b{opacity:.35}
+.bars{display:flex;gap:10px;align-items:flex-end;height:96px;margin-top:12px}
+.bar{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:12px;gap:2px}
+.bar div{width:100%;background:var(--ac);border-radius:4px 4px 0 0;min-height:2px}
 #printArea{display:none}
 @page{size:A4;margin:0}
 @media print{
@@ -36,70 +51,189 @@ small{opacity:.7}
  .cell svg{width:100%;height:100%;display:block}
 }
 </style></head><body><main>
-<h1>Bubble Sheet Maker &amp; Scanner</h1>
-<div class="tabs"><button id="t1" class="on">1 · Print sheet</button><button id="t2">2 · Scan &amp; grade</button></div>
+<div class="top"><h1>Bubble Sheet Maker &amp; Scanner</h1><div class="row"><span id="mode" class="pill"></span><button class="ghost" id="theme" title="Light / dark">◐ Theme</button></div></div>
+<div id="auth" class="card hide"></div>
+<div class="tabs"><button id="t1">1 · Sheet</button><button id="t2">2 · Students</button><button id="t3">3 · Scan</button></div>
+
+<div class="card hide" id="classBar"><div class="row"><b>Class</b><select id="cls"></select><input id="newCls" type="text" placeholder="New class name"><button id="addCls">Add class</button><button class="ghost" id="delCls">Delete class</button></div></div>
 
 <section id="sheetTab">
  <div class="card">
-  <div class="row">
-   <button class="pri" onclick="doPrint(4)">Print 4 per A4</button>
-   <button onclick="doPrint(1)">Print 1 per A4</button>
-   <label>A4 pages <input id="pg" type="number" min="1" max="20" value="1"></label>
-  </div>
-  <p style="margin:8px 0 0"><small>60 questions (A–E) + 5-digit ID. Opens your print dialog directly, nothing to save. Set scale to 100% / “Actual size”, margins None, and cut along the dashed lines. If the dialog doesn’t open, open this page in its own browser tab and try again.</small></p>
+  <div class="row"><button onclick="doPrint(4)">Print 4 per A4</button><button class="ghost" onclick="doPrint(1)">Print 1 per A4</button><label>A4 pages <input id="pg" type="number" min="1" max="20" value="1"></label></div>
+  <p style="margin:8px 0 0"><small>60 questions (A–E) + 5-digit student ID. Opens your print dialog directly. Set scale to 100% / “Actual size”, margins None, and cut along the dashed lines.</small></p>
  </div>
  <div class="card" id="sheetBox"></div>
 </section>
 
+<section id="stuTab" class="hide">
+ <div class="card"><b>Add students</b>
+  <p style="margin:4px 0 8px"><small>One name per line. Each student gets a 5-digit ID to shade in the “Student ID” grid on their sheet, so the scan logs the result to them.</small></p>
+  <textarea id="names" rows="4" placeholder="Juan Dela Cruz&#10;Maria Santos"></textarea>
+  <div class="row" style="margin-top:8px"><button id="addStu">Add &amp; assign IDs</button></div></div>
+ <div class="card"><b id="stuHead">Students</b><div id="stuList"></div></div>
+</section>
+
 <section id="scanTab" class="hide">
- <div class="card">
-  <b>Answer key</b> <small>(letters in order, e.g. ABCDE…; use - to skip)</small>
-  <textarea id="key" rows="2">ABCDEABCDEABCDEABCDEABCDEABCDEABCDEABCDEABCDEABCDEABCDEABCDE</textarea>
+ <div class="card" id="keyStep">
+  <b>Step 1 · Answer key</b>
+  <p style="margin:4px 0 8px"><small>Paste your key as “1. A  2. B  3. C…”, one per line, or just “ABCDE…”. Up to 60 items. Tap any box below to change that answer.</small></p>
+  <textarea id="key" rows="5" placeholder="1. A&#10;2. C&#10;3. B&#10;..."></textarea>
+  <div class="row" style="margin-top:8px"><button class="ghost" id="clr">Clear</button><span id="kcount" class="mut"></span></div>
+  <div class="chips" id="chips"></div>
+  <div class="bars" id="bars"></div>
+  <div class="row" style="margin-top:12px"><button id="next" disabled>Next →</button></div>
+ </div>
+ <div class="card hide" id="scanStep">
+  <div class="row" style="justify-content:space-between"><span id="keyInfo"></span><button class="ghost" id="editKey">Edit key</button></div>
   <div class="row" style="margin-top:10px">
-   <label class="btn pri">Take / choose photo<input id="file" type="file" accept="image/*" capture="environment" hidden></label>
-   <button id="demo">Run self-test (random answers)</button>
+   <label>Quiz name <input id="quiz" type="text" value="Quiz 1"></label>
+   <label class="btn">Take / choose photo<input id="file" type="file" accept="image/*" capture="environment" hidden></label>
+   <button class="ghost" id="demo">Self-test</button>
   </div>
   <div id="out"></div>
  </div>
  <canvas id="cv" width="10" height="10"></canvas>
- <p><small>Green = correct, red = wrong, blue ring = correct answer you missed, orange = blank/multiple. Photograph ONE cut-out sheet, flat and evenly lit, with all 4 corner squares visible.</small></p>
+ <p><small>Green = correct, red = wrong, blue ring = correct answer missed, orange = blank/multiple. Photograph ONE cut-out sheet, flat and evenly lit, all 4 corner squares visible.</small></p>
+ <div class="card"><b id="resHead">Results</b><div id="resList"></div></div>
 </section>
 </main>
 <div id="printArea"></div>
 <script>
-// ---------- shared layout (sheet units: 850 x 1060) ----------
+// ========== 1. FIREBASE CONFIG (leave apiKey empty = local mode, saved in this browser) ==========
+const FIREBASE_CONFIG={apiKey:"",authDomain:"",projectId:"",storageBucket:"",messagingSenderId:"",appId:""};
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+// ========== 2. sheet layout (units 850 x 1060) ==========
 const NQ=60,SW=850,SH=1060,MK=[[60,60],[790,60],[60,1000],[790,1000]],R=12,CX=[120,385,650],PT=36;
 const IDB=[],QB=[];
 for(let r=0;r<5;r++)for(let d=0;d<10;d++)IDB.push({r,d,x:200+d*32,y:215+r*26});
 for(let i=0;i<NQ;i++){const c=Math.floor(i/20),row=i%20;for(let k=0;k<5;k++)QB.push({i,k,x:CX[c]+k*PT,y:380+row*30});}
-
 function buildSVG(fill){
  fill=fill||new Set();let s=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${SW} ${SH}" width="${SW}" height="${SH}" font-family="Arial,Helvetica,sans-serif"><rect width="${SW}" height="${SH}" fill="#fff"/>`;
  MK.forEach(m=>s+=`<rect x="${m[0]-15}" y="${m[1]-15}" width="30" height="30" fill="#000"/>`);
- s+=`<rect x="100" y="85" width="650" height="60" rx="14" fill="none" stroke="#000" stroke-width="3"/><line x1="100" y1="115" x2="750" y2="115" stroke="#000" stroke-width="2"/><line x1="560" y1="85" x2="560" y2="115" stroke="#000" stroke-width="2"/><text x="112" y="107" font-size="14">Name</text><text x="572" y="107" font-size="14">Date</text><text x="112" y="137" font-size="14">Class</text>`;
- s+=`<text x="100" y="185" font-size="13" font-weight="bold">Student ID</text>`;
+ s+=`<rect x="100" y="85" width="650" height="60" rx="14" fill="none" stroke="#000" stroke-width="3"/><line x1="100" y1="115" x2="750" y2="115" stroke="#000" stroke-width="2"/><line x1="560" y1="85" x2="560" y2="115" stroke="#000" stroke-width="2"/><text x="112" y="107" font-size="14">Name</text><text x="572" y="107" font-size="14">Date</text><text x="112" y="137" font-size="14">Class</text><text x="100" y="185" font-size="13" font-weight="bold">Student ID</text>`;
  for(let d=0;d<10;d++)s+=`<text x="${200+d*32}" y="203" font-size="12" text-anchor="middle">${d}</text>`;
- IDB.forEach(b=>{const f=fill.has('i'+b.r+'_'+b.d);s+=`<circle cx="${b.x}" cy="${b.y}" r="${R}" fill="${f?'#000':'none'}" stroke="#777" stroke-width="1.5"/>`});
+ IDB.forEach(b=>s+=`<circle cx="${b.x}" cy="${b.y}" r="${R}" fill="${fill.has('i'+b.r+'_'+b.d)?'#000':'none'}" stroke="#777" stroke-width="1.5"/>`);
  CX.forEach(x=>{for(let k=0;k<5;k++)s+=`<text x="${x+k*PT}" y="365" font-size="14" text-anchor="middle" font-weight="bold">${'ABCDE'[k]}</text>`});
  for(let i=0;i<NQ;i++){const b=QB[i*5];s+=`<text x="${b.x-20}" y="${b.y+5}" font-size="14" text-anchor="end">${i+1}</text>`}
- QB.forEach(b=>{const f=fill.has('q'+b.i+'_'+b.k);s+=`<circle cx="${b.x}" cy="${b.y}" r="${R}" fill="${f?'#000':'none'}" stroke="#777" stroke-width="1.5"/>`});
+ QB.forEach(b=>s+=`<circle cx="${b.x}" cy="${b.y}" r="${R}" fill="${fill.has('q'+b.i+'_'+b.k)?'#000':'none'}" stroke="#777" stroke-width="1.5"/>`);
  return s+`<text x="425" y="1045" font-size="11" text-anchor="middle" fill="#555">Fill circles completely with dark ink or pencil · erase stray marks</text></svg>`;
 }
-sheetBox.innerHTML=buildSVG();
-
-// ---------- direct print ----------
+$('sheetBox').innerHTML=buildSVG();
 function doPrint(per){
- const n=Math.max(1,Math.min(20,+pg.value||1)),svg=buildSVG();let h='';
+ const n=Math.max(1,Math.min(20,+$('pg').value||1)),svg=buildSVG();let h='';
  for(let p=0;p<n;p++)h+=per===4?`<div class="a4 q4">${`<div class="cell">${svg}</div>`.repeat(4)}</div>`:`<div class="a4 q1"><div class="cell">${svg}</div></div>`;
- printArea.innerHTML=h;
- try{setTimeout(()=>window.print(),50)}catch(e){alert('Printing is blocked here. Open the page in its own tab and try again.')}
+ $('printArea').innerHTML=h;setTimeout(()=>window.print(),50);
 }
 
-// ---------- tabs ----------
-t1.onclick=()=>{sheetTab.classList.remove('hide');scanTab.classList.add('hide');t1.className='on';t2.className=''};
-t2.onclick=()=>{scanTab.classList.remove('hide');sheetTab.classList.add('hide');t2.className='on';t1.className=''};
+// ========== 3. theme + tabs ==========
+const root=document.documentElement;
+try{const t=localStorage.getItem('omr_theme');if(t)root.dataset.theme=t}catch(e){}
+$('theme').onclick=()=>{const dark=root.dataset.theme?root.dataset.theme==='dark':matchMedia('(prefers-color-scheme:dark)').matches,n=dark?'light':'dark';root.dataset.theme=n;try{localStorage.setItem('omr_theme',n)}catch(e){}};
+function tab(n){['sheetTab','stuTab','scanTab'].forEach((id,i)=>$(id).classList.toggle('hide',i!==n));[1,2,3].forEach((k,i)=>$('t'+k).classList.toggle('ghost',i!==n));$('classBar').classList.toggle('hide',n===0)}
+[0,1,2].forEach(i=>$('t'+(i+1)).onclick=()=>tab(i));
 
-// ---------- math ----------
+// ========== 4. data layer (local OR Firebase) ==========
+const DB={classes:[],students:[],results:[]},cfgOn=!!FIREBASE_CONFIG.apiKey;
+let fb=null,uid=null,unsubs=[],cur='';
+if(!cfgOn)try{Object.assign(DB,JSON.parse(localStorage.getItem('omr_db')||'{}'))}catch(e){}
+try{cur=localStorage.getItem('omr_cls')||''}catch(e){}
+const persist=()=>{try{localStorage.setItem('omr_db',JSON.stringify(DB))}catch(e){}};
+const canWrite=()=>{if(cfgOn&&!uid){alert(fb?'Sign in first (Teacher sign in box at the top).':'Firebase is not connected. Check your config.');return false}return true};
+async function put(col,o){
+ if(!canWrite())return;
+ if(uid)await fb.F.setDoc(fb.F.doc(fb.db,'users',uid,col,o.id),o);
+ else{const i=DB[col].findIndex(x=>x.id===o.id);if(i<0)DB[col].push(o);else DB[col][i]=o;persist();render()}
+}
+async function rm(col,id){
+ if(!canWrite())return;
+ if(uid)await fb.F.deleteDoc(fb.F.doc(fb.db,'users',uid,col,id));
+ else{DB[col]=DB[col].filter(x=>x.id!==id);persist();render()}
+}
+function renderAuth(){
+ const a=$('auth'),m=$('mode');
+ if(!cfgOn){a.classList.add('hide');m.textContent='Local mode · saved in this browser';return}
+ a.classList.remove('hide');
+ if(!fb){a.innerHTML='<small>Connecting to Firebase…</small>';return}
+ if(uid){a.innerHTML=`<div class="row" style="justify-content:space-between"><span>Signed in as ${esc(fb.auth.currentUser.email)}</span><button class="ghost sm" id="so">Sign out</button></div>`;$('so').onclick=()=>fb.Au.signOut(fb.auth);m.textContent='Cloud sync on';return}
+ m.textContent='Cloud · signed out';
+ a.innerHTML=`<b>Teacher sign in</b><div class="row" style="margin-top:8px"><input id="em" type="text" placeholder="Email" autocomplete="username"><input id="pw" type="password" placeholder="Password" autocomplete="current-password"><button id="si">Sign in</button><button class="ghost" id="su">Create account</button></div><small id="aerr"></small>`;
+ const go=f=>()=>f(fb.auth,$('em').value.trim(),$('pw').value).catch(e=>$('aerr').textContent=e.code);
+ $('si').onclick=go(fb.Au.signInWithEmailAndPassword);$('su').onclick=go(fb.Au.createUserWithEmailAndPassword);
+}
+async function initFB(){
+ renderAuth();if(!cfgOn)return;
+ try{
+  const b='https://www.gstatic.com/firebasejs/10.14.1/';
+  const[A,Au,F]=await Promise.all([import(b+'firebase-app.js'),import(b+'firebase-auth.js'),import(b+'firebase-firestore.js')]);
+  const app=A.initializeApp(FIREBASE_CONFIG);fb={Au,F,auth:Au.getAuth(app),db:F.getFirestore(app)};
+  Au.onAuthStateChanged(fb.auth,u=>{
+   unsubs.forEach(f=>f());unsubs=[];uid=u?u.uid:null;DB.classes=[];DB.students=[];DB.results=[];
+   if(u)['classes','students','results'].forEach(c=>unsubs.push(F.onSnapshot(F.collection(fb.db,'users',u.uid,c),s=>{DB[c]=s.docs.map(d=>d.data());render()})));
+   renderAuth();render();
+  });
+ }catch(e){$('auth').innerHTML='<small>Could not load Firebase. Check your config and internet connection.</small>'}
+}
+
+// ========== 5. classes, students, results UI ==========
+const clsStudents=()=>DB.students.filter(s=>s.classId===cur).sort((a,b)=>a.name.localeCompare(b.name));
+function render(){
+ if(!DB.classes.find(c=>c.id===cur))cur=DB.classes[0]?DB.classes[0].id:'';
+ try{localStorage.setItem('omr_cls',cur)}catch(e){}
+ $('cls').innerHTML=DB.classes.length?DB.classes.map(c=>`<option value="${c.id}"${c.id===cur?' selected':''}>${esc(c.name)}</option>`).join(''):'<option value="">No class yet</option>';
+ const l=clsStudents();$('stuHead').textContent=`Students (${l.length})`;
+ $('stuList').innerHTML=l.length?l.map(s=>`<div class="li"><span class="id">${s.id}</span><span style="flex:1">${esc(s.name)}</span><button class="ghost sm" data-rm="${s.id}">Remove</button></div>`).join(''):'<small>No students in this class yet.</small>';
+ renderResults();
+}
+function renderResults(){
+ const q=$('quiz').value.trim()||'Quiz 1',l=clsStudents(),Rs=DB.results.filter(r=>r.classId===cur&&r.quiz===q);
+ $('resHead').textContent=`Results · ${q} (${Rs.length}/${l.length} scanned)`;
+ $('resList').innerHTML=l.length?l.map(s=>{const r=Rs.find(x=>x.studentId===s.id),p=r&&r.total?Math.round(r.score/r.total*100):0;
+  return `<div class="li"><span class="id">${s.id}</span><span style="flex:0 0 36%">${esc(s.name)}</span><div class="rb"><i style="width:${p}%"></i></div><span style="min-width:64px;text-align:right">${r?r.score+'/'+r.total:'–'}</span></div>`}).join(''):'<small>Add students first.</small>';
+}
+$('quiz').oninput=renderResults;
+$('cls').onchange=e=>{cur=e.target.value;render()};
+$('addCls').onclick=async()=>{const n=$('newCls').value.trim();if(!n)return;const o={id:'c'+Date.now().toString(36),name:n};cur=o.id;await put('classes',o);$('newCls').value='';render()};
+$('delCls').onclick=async()=>{if(!cur||!confirm('Delete this class with its students and results?'))return;const id=cur;
+ for(const s of DB.students.filter(s=>s.classId===id))await rm('students',s.id);
+ for(const r of DB.results.filter(r=>r.classId===id))await rm('results',r.id);await rm('classes',id)};
+$('addStu').onclick=async()=>{
+ if(!cur){alert('Create a class first.');return}
+ const names=$('names').value.split('\n').map(s=>s.trim()).filter(Boolean);if(!names.length)return;
+ let n=Math.max(10000,...DB.students.map(s=>+s.id||0));
+ if(n+names.length>99999){alert('Out of 5-digit IDs.');return}
+ for(const name of names){n++;await put('students',{id:String(n),name,classId:cur})}
+ $('names').value='';
+};
+$('stuList').onclick=e=>{const b=e.target.closest('[data-rm]');if(b&&confirm('Remove this student?'))rm('students',b.dataset.rm)};
+
+// ========== 6. answer key ==========
+const AL='ABCDE';let KEY=Array(NQ).fill(null);
+function parseKey(t){
+ const a=Array(NQ).fill(null),re=/(\d{1,3})\s*[\.\):\-=]?\s*([A-Ea-e])(?![A-Za-z])/g;let m,any=false;
+ while((m=re.exec(t))){const q=+m[1];if(q>=1&&q<=NQ){a[q-1]=AL.indexOf(m[2].toUpperCase());any=true}}
+ if(!any){const s=t.toUpperCase().replace(/[^A-E\-]/g,'');for(let i=0;i<Math.min(s.length,NQ);i++)a[i]=s[i]==='-'?null:AL.indexOf(s[i])}
+ return a}
+const keyLen=()=>KEY.reduce((l,v,i)=>v!==null?i+1:l,0),keyGot=()=>KEY.filter(v=>v!==null).length;
+const fmtKey=()=>KEY.map((v,i)=>v!==null?(i+1)+'. '+AL[v]:null).filter(Boolean).join('\n');
+function renderKey(){
+ const len=keyLen(),got=keyGot();
+ $('kcount').textContent=len?`${got} answers · highest #${len}`+(got<len?` · ${len-got} missing`:''):'No answers yet';
+ $('chips').innerHTML=Array.from({length:len},(_,i)=>`<div class="chip${KEY[i]===null?' e':''}" data-i="${i}"><i>${i+1}</i><b>${KEY[i]===null?'–':AL[KEY[i]]}</b></div>`).join('');
+ const c=[0,0,0,0,0];KEY.forEach(v=>{if(v!==null)c[v]++});const mx=Math.max(1,...c);
+ $('bars').innerHTML=len?c.map((n,i)=>`<div class="bar">${n}<div style="height:${Math.round(n/mx*60)}px"></div>${AL[i]}</div>`).join(''):'';
+ $('next').disabled=!got;
+ try{localStorage.setItem('omrkey',JSON.stringify(KEY))}catch(e){}
+}
+$('key').oninput=()=>{KEY=parseKey($('key').value);renderKey()};
+$('chips').onclick=e=>{const c=e.target.closest('.chip');if(!c)return;const i=+c.dataset.i;KEY[i]=KEY[i]===null?0:KEY[i]===4?null:KEY[i]+1;$('key').value=fmtKey();renderKey()};
+$('clr').onclick=()=>{$('key').value='';KEY=Array(NQ).fill(null);renderKey()};
+$('next').onclick=()=>{$('keyInfo').innerHTML=`<b>Key ready</b> · ${keyGot()} answers (1–${keyLen()})`;$('keyStep').classList.add('hide');$('scanStep').classList.remove('hide')};
+$('editKey').onclick=()=>{$('scanStep').classList.add('hide');$('keyStep').classList.remove('hide')};
+try{const s=JSON.parse(localStorage.getItem('omrkey')||'null');if(Array.isArray(s)&&s.length===NQ){KEY=s;$('key').value=fmtKey()}}catch(e){}
+
+// ========== 7. scanner ==========
 function homography(src,dst){
  const A=[];for(let i=0;i<4;i++){const[x,y]=src[i],[u,v]=dst[i];
   A.push([x,y,1,0,0,0,-u*x,-u*y,u]);A.push([0,0,0,x,y,1,-v*x,-v*y,v]);}
@@ -111,9 +245,7 @@ const map=(h,x,y)=>{const w=h[6]*x+h[7]*y+h[8];return[(h[0]*x+h[1]*y+h[2])/w,(h[
 function otsu(g){const H=new Array(256).fill(0);for(const v of g)H[v]++;let t=g.length,sum=0;for(let i=0;i<256;i++)sum+=i*H[i];
  let sb=0,wb=0,mx=0,th=128;for(let i=0;i<256;i++){wb+=H[i];if(!wb)continue;const wf=t-wb;if(!wf)break;sb+=i*H[i];
   const mb=sb/wb,mf=(sum-sb)/wf,b=wb*wf*(mb-mf)**2;if(b>mx){mx=b;th=i}}return th}
-
-// ---------- scanner ----------
-const cv=document.getElementById('cv'),ctx=cv.getContext('2d',{willReadFrequently:true});
+const cv=$('cv'),ctx=cv.getContext('2d',{willReadFrequently:true});
 function findMarkers(bin,W,H){
  const seen=new Uint8Array(W*H),cands=[],st=[];
  for(let p=0;p<W*H;p++){if(!bin[p]||seen[p])continue;
@@ -122,40 +254,43 @@ function findMarkers(bin,W,H){
    for(const n of[q-1,q+1,q-W,q+W]){if(n<0||n>=W*H||seen[n]||!bin[n])continue;if((n===q-1&&x===0)||(n===q+1&&x===W-1))continue;seen[n]=1;st.push(n)}}
   const w=x1-x0+1,h=y1-y0+1;
   if(w>W*.015&&w<W*.12&&h>W*.015&&h<W*.12&&w/h>.7&&w/h<1.4&&a/(w*h)>.8)cands.push([sx/a,sy/a]);}
- const tg=[[0,0],[W,0],[0,H],[W,H]];
- return tg.map(t=>cands.reduce((b,c)=>(!b||Math.hypot(c[0]-t[0],c[1]-t[1])<Math.hypot(b[0]-t[0],b[1]-t[1]))?c:b,null));
+ return[[0,0],[W,0],[0,H],[W,H]].map(t=>cands.reduce((b,c)=>(!b||Math.hypot(c[0]-t[0],c[1]-t[1])<Math.hypot(b[0]-t[0],b[1]-t[1]))?c:b,null));
 }
 function scan(img){
- const sc=Math.min(1,1400/Math.max(img.width,img.height));
+ const out=$('out'),sc=Math.min(1,1400/Math.max(img.width,img.height));
  cv.width=Math.round(img.width*sc);cv.height=Math.round(img.height*sc);ctx.drawImage(img,0,0,cv.width,cv.height);
  const W=cv.width,H=cv.height,d=ctx.getImageData(0,0,W,H).data,g=new Uint8Array(W*H);
  for(let i=0;i<W*H;i++)g[i]=(d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11)|0;
  const th=otsu(g),bin=new Uint8Array(W*H);for(let i=0;i<W*H;i++)bin[i]=g[i]<th?1:0;
  const mk=findMarkers(bin,W,H);
  if(mk.some(m=>!m)||new Set(mk.map(m=>m.join())).size<4){out.textContent='Could not find all 4 corner squares. Retake the photo with the whole sheet in view, upright.';return}
- const h=homography(MK,mk),sx=Math.hypot(mk[1][0]-mk[0][0],mk[1][1]-mk[0][1])/(MK[1][0]-MK[0][0]);
- const rr=Math.max(2,Math.round(R*.55*sx));
+ const h=homography(MK,mk),sx=Math.hypot(mk[1][0]-mk[0][0],mk[1][1]-mk[0][1])/(MK[1][0]-MK[0][0]),rr=Math.max(2,Math.round(R*.55*sx));
  const ratio=b=>{const[cx,cy]=map(h,b.x,b.y);let n=0,k=0;
   for(let y=-rr;y<=rr;y++)for(let x=-rr;x<=rr;x++){if(x*x+y*y>rr*rr)continue;const px=Math.round(cx+x),py=Math.round(cy+y);
    if(px<0||py<0||px>=W||py>=H)continue;k++;if(g[py*W+px]<th)n++}return k?n/k:0};
  const pick=vals=>{const hit=vals.map((v,i)=>v>.45?i:-1).filter(i=>i>=0);return hit.length===1?hit[0]:hit.length?-2:-1};
  let id='';for(let r=0;r<5;r++){const p=pick(IDB.filter(b=>b.r===r).map(ratio));id+=p>=0?p:'?'}
- const key=document.getElementById('key').value.toUpperCase().replace(/[^A-E-]/g,'');
- let score=0,graded=0,str='';
- const ring=(b,col,fillIt)=>{const[x,y]=map(h,b.x,b.y);ctx.beginPath();ctx.arc(x,y,R*sx*.95,0,7);ctx.lineWidth=3;ctx.strokeStyle=col;ctx.stroke();if(fillIt){ctx.globalAlpha=.35;ctx.fillStyle=col;ctx.fill();ctx.globalAlpha=1}};
- for(let i=0;i<NQ;i++){const bs=QB.filter(b=>b.i===i),p=pick(bs.map(ratio));
-  const kc=key[i]&&key[i]!=='-'?'ABCDE'.indexOf(key[i]):null;
-  if(p>=0){if(kc===null)ring(bs[p],'#2563eb',1);else if(p===kc){score++;graded++;ring(bs[p],'#16a34a',1)}else{graded++;ring(bs[p],'#dc2626',1);ring(bs[kc],'#2563eb')}}
-  else{if(kc!==null){graded++;ring(bs[kc],'#2563eb')}bs.forEach(b=>ring(b,'#f59e0b'))}
-  str+=p>=0?'ABCDE'[p]:p===-2?'*':'.';if(i%10===9)str+=' ';}
- out.textContent=`Student ID: ${id}\nScore: ${score} / ${graded}  (${graded?Math.round(score/graded*100):0}%)\nRead:  ${str}\n(. = blank, * = multiple marks)`;
+ const len=keyLen(),wrong=[];let score=0,graded=0,str='';
+ const ring=(b,col,f)=>{const[x,y]=map(h,b.x,b.y);ctx.beginPath();ctx.arc(x,y,R*sx*.95,0,7);ctx.lineWidth=3;ctx.strokeStyle=col;ctx.stroke();if(f){ctx.globalAlpha=.35;ctx.fillStyle=col;ctx.fill();ctx.globalAlpha=1}};
+ for(let i=0;i<NQ;i++){const bs=QB.filter(b=>b.i===i),p=pick(bs.map(ratio)),kc=KEY[i];
+  if(p>=0){if(kc===null)ring(bs[p],'#2563eb',1);else if(p===kc){score++;graded++;ring(bs[p],'#16a34a',1)}else{graded++;wrong.push((i+1)+AL[p]+'→'+AL[kc]);ring(bs[p],'#dc2626',1);ring(bs[kc],'#2563eb')}}
+  else if(i<len){if(kc!==null){graded++;ring(bs[kc],'#2563eb')}bs.forEach(b=>ring(b,'#f59e0b'))}
+  str+=p>=0?AL[p]:p===-2?'*':'.';}
+ const q=$('quiz').value.trim()||'Quiz 1',st=DB.students.find(s=>s.id===id&&s.classId===cur)||DB.students.find(s=>s.id===id);
+ let who;
+ if(st){put('results',{id:'r_'+id+'_'+encodeURIComponent(q),quiz:q,studentId:id,classId:st.classId,name:st.name,score,total:graded,answers:str,ts:Date.now()});who=`Student: ${st.name} · saved to “${q}”\n`}
+ else who=`Student ID ${id} isn’t in your list, so nothing was saved.\n`;
+ out.textContent=`${who}Score: ${score} / ${graded}  (${graded?Math.round(score/graded*100):0}%)\nRead: ${str.replace(/(.{10})/g,'$1 ')}\n(. = blank, * = multiple marks)\nWrong (answered→key): ${wrong.join(', ')||'none'}`;
 }
-file.onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>scan(im);im.src=URL.createObjectURL(f)};
-demo.onclick=()=>{
- const fill=new Set(),key=document.getElementById('key').value.toUpperCase();
- for(let i=0;i<NQ;i++){if(i===7||i===30)continue;const k=Math.random()<.7&&'ABCDE'.includes(key[i]||'')?'ABCDE'.indexOf(key[i]):Math.floor(Math.random()*5);fill.add('q'+i+'_'+k);if(i===12)fill.add('q12_'+((k+1)%5))}
- for(let r=0;r<5;r++)fill.add('i'+r+'_'+(r*2+1));
+$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>scan(im);im.src=URL.createObjectURL(f);e.target.value=''};
+$('demo').onclick=()=>{
+ const fill=new Set(),ids=(clsStudents()[0]||{id:'13579'}).id;
+ for(let i=0;i<NQ;i++){if(i===7||i===30)continue;const k=Math.random()<.7&&KEY[i]!==null?KEY[i]:Math.floor(Math.random()*5);fill.add('q'+i+'_'+k)}
+ for(let r=0;r<5;r++)fill.add('i'+r+'_'+ids[r]);
  const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=SW;c.height=SH;c.getContext('2d').drawImage(im,0,0);const j=new Image();j.onload=()=>scan(j);j.src=c.toDataURL()};
  im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(buildSVG(fill));
 };
+
+// ========== 8. start ==========
+renderKey();tab(0);render();initFB();
 </script></body></html>
