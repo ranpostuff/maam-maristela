@@ -130,7 +130,7 @@ for(let r=0;r<5;r++)for(let d=0;d<10;d++)IDB.push({r,d,x:200+d*32,y:215+r*26});
 for(let i=0;i<NQ;i++){const c=Math.floor(i/20),row=i%20;for(let k=0;k<5;k++)QB.push({i,k,x:CX[c]+k*PT,y:380+row*30});}
 function buildSVG(fill){
  fill=fill||new Set();let s=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${SW} ${SH}" width="${SW}" height="${SH}" font-family="Arial,Helvetica,sans-serif"><rect width="${SW}" height="${SH}" fill="#fff"/>`;
- MK.forEach(m=>s+=`<rect x="${m[0]-15}" y="${m[1]-15}" width="30" height="30" fill="#000"/>`);
+ MK.concat([[60,530]]).forEach(m=>s+=`<rect x="${m[0]-15}" y="${m[1]-15}" width="30" height="30" fill="#000"/>`);
  s+=`<rect x="100" y="85" width="650" height="60" rx="14" fill="none" stroke="#000" stroke-width="3"/><line x1="100" y1="115" x2="750" y2="115" stroke="#000" stroke-width="2"/><line x1="560" y1="85" x2="560" y2="115" stroke="#000" stroke-width="2"/><text x="112" y="107" font-size="14">Name</text><text x="572" y="107" font-size="14">Date</text><text x="112" y="137" font-size="14">Class</text><text x="100" y="185" font-size="13" font-weight="bold">Student ID</text>`;
  for(let d=0;d<10;d++)s+=`<text x="${200+d*32}" y="203" font-size="12" text-anchor="middle">${d}</text>`;
  IDB.forEach(b=>s+=`<circle cx="${b.x}" cy="${b.y}" r="${R}" fill="${fill.has('i'+b.r+'_'+b.d)?'#000':'none'}" stroke="#777" stroke-width="1.5"/>`);
@@ -279,32 +279,52 @@ function homography(src,dst){
  const h=A.map((r,i)=>r[8]/r[i]);h.push(1);return h;
 }
 const map=(h,x,y)=>{const w=h[6]*x+h[7]*y+h[8];return[(h[0]*x+h[1]*y+h[2])/w,(h[3]*x+h[4]*y+h[5])/w]};
-function otsu(g){const H=new Array(256).fill(0);for(const v of g)H[v]++;let t=g.length,sum=0;for(let i=0;i<256;i++)sum+=i*H[i];
- let sb=0,wb=0,mx=0,th=128;for(let i=0;i<256;i++){wb+=H[i];if(!wb)continue;const wf=t-wb;if(!wf)break;sb+=i*H[i];
-  const mb=sb/wb,mf=(sum-sb)/wf,b=wb*wf*(mb-mf)**2;if(b>mx){mx=b;th=i}}return th}
 const cv=$('cv'),ctx=cv.getContext('2d',{willReadFrequently:true});
-function findMarkers(bin,W,H){
- const seen=new Uint8Array(W*H),cands=[],st=[];
- for(let p=0;p<W*H;p++){if(!bin[p]||seen[p])continue;
+// adaptive threshold: a pixel is "dark" if clearly darker than its local neighbourhood (handles shadows)
+function adapt(g,W,H){
+ const S=new Float64Array((W+1)*(H+1)),r=Math.max(6,W>>4),b=new Uint8Array(W*H);
+ for(let y=0;y<H;y++){let rs=0;for(let x=0;x<W;x++){rs+=g[y*W+x];S[(y+1)*(W+1)+x+1]=S[y*(W+1)+x+1]+rs}}
+ for(let y=0;y<H;y++){const y0=Math.max(0,y-r),y1=Math.min(H,y+r+1);
+  for(let x=0;x<W;x++){const x0=Math.max(0,x-r),x1=Math.min(W,x+r+1),m=(S[y1*(W+1)+x1]-S[y0*(W+1)+x1]-S[y1*(W+1)+x0]+S[y0*(W+1)+x0])/((x1-x0)*(y1-y0)),v=g[y*W+x];
+   b[y*W+x]=v<m*.72&&v<150?1:0}}
+ return b}
+// all solid square-ish dark blobs = candidate registration marks
+function blobs(bin,W,H){
+ const seen=new Uint8Array(W*H),out=[],st=[];
+ for(let p=0;p<W*H&&out.length<40;p++){if(!bin[p]||seen[p])continue;
   let a=0,x0=W,x1=0,y0=H,y1=0,sx=0,sy=0;st.length=0;st.push(p);seen[p]=1;
   while(st.length){const q=st.pop(),x=q%W,y=(q/W)|0;a++;sx+=x;sy+=y;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
    for(const n of[q-1,q+1,q-W,q+W]){if(n<0||n>=W*H||seen[n]||!bin[n])continue;if((n===q-1&&x===0)||(n===q+1&&x===W-1))continue;seen[n]=1;st.push(n)}}
   const w=x1-x0+1,h=y1-y0+1;
-  if(w>W*.015&&w<W*.12&&h>W*.015&&h<W*.12&&w/h>.7&&w/h<1.4&&a/(w*h)>.8)cands.push([sx/a,sy/a,w]);}
- return[[0,0],[W,0],[0,H],[W,H]].map(t=>cands.reduce((b,c)=>(!b||Math.hypot(c[0]-t[0],c[1]-t[1])<Math.hypot(b[0]-t[0],b[1]-t[1]))?c:b,null));
-}
+  if(w>=W*.008&&w<=W*.12&&h>=W*.008&&h<=W*.12&&w/h>.6&&w/h<1.6&&a/(w*h)>.83)out.push([sx/a,sy/a,(w+h)/2]);}
+ return out}
+function order(q){const s=q.map(p=>p[0]+p[1]),d=q.map(p=>p[0]-p[1]);return[q[s.indexOf(Math.min(...s))],q[d.indexOf(Math.max(...d))],q[d.indexOf(Math.min(...d))],q[s.indexOf(Math.max(...s))]]}
+const dd=(p,r)=>Math.hypot(p[0]-r[0],p[1]-r[1]);
+// pick the 4 blobs that form a sheet-shaped rectangle (like ZipGrade's registration marks)
+function findQuad(bin,W,H){
+ const c=blobs(bin,W,H).sort((a,b)=>b[2]-a[2]).slice(0,14);let best=null,bs=0;
+ for(let i=0;i<c.length;i++)for(let j=i+1;j<c.length;j++)for(let k=j+1;k<c.length;k++)for(let l=k+1;l<c.length;l++){
+  const q=order([c[i],c[j],c[k],c[l]]);if(new Set(q).size<4)continue;
+  const aw=(dd(q[0],q[1])+dd(q[2],q[3]))/2,ah=(dd(q[0],q[2])+dd(q[1],q[3]))/2,rt=aw/ah;
+  if(rt<.62||rt>.95)continue;
+  const sz=q.map(p=>p[2]),mn=Math.min(...sz),mx=Math.max(...sz);
+  if(mx/mn>1.9||mn<aw*.02||mx>aw*.08)continue;
+  if(aw*ah>bs){bs=aw*ah;best=q}}
+ return{q:best,n:c.length}}
 function scan(img){
  const out=$('out'),iw=img.videoWidth||img.width,ih=img.videoHeight||img.height,sc=Math.min(1,1400/Math.max(iw,ih));
  cv.width=Math.round(iw*sc);cv.height=Math.round(ih*sc);ctx.drawImage(img,0,0,cv.width,cv.height);
  const W=cv.width,H=cv.height,d=ctx.getImageData(0,0,W,H).data,g=new Uint8Array(W*H);
  for(let i=0;i<W*H;i++)g[i]=(d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11)|0;
- const th=otsu(g),bin=new Uint8Array(W*H);for(let i=0;i<W*H;i++)bin[i]=g[i]<th?1:0;
- const mk=findMarkers(bin,W,H);
- if(mk.some(m=>!m)||new Set(mk.map(m=>m.join())).size<4){out.textContent='Could not find all 4 corner squares. Retake with the whole sheet in view, upright.';return '⚠ Corners not clear, try again'}
- const h=homography(MK,mk),sx=Math.hypot(mk[1][0]-mk[0][0],mk[1][1]-mk[0][1])/(MK[1][0]-MK[0][0]),rr=Math.max(2,Math.round(R*.55*sx));
+ const bin=adapt(g,W,H),{q}=findQuad(bin,W,H);
+ if(!q){out.textContent='Could not find all 4 corner squares. Retake with the whole sheet in view, upright.';return '⚠ Corners not clear, try again'}
+ let mk=q,h=homography(MK,mk);
+ const sx=dd(mk[0],mk[1])/(MK[1][0]-MK[0][0]),rr=Math.max(2,Math.round(R*.55*sx));
  const ratio=b=>{const[cx,cy]=map(h,b.x,b.y);let n=0,k=0;
   for(let y=-rr;y<=rr;y++)for(let x=-rr;x<=rr;x++){if(x*x+y*y>rr*rr)continue;const px=Math.round(cx+x),py=Math.round(cy+y);
-   if(px<0||py<0||px>=W||py>=H)continue;k++;if(g[py*W+px]<th)n++}return k?n/k:0};
+   if(px<0||py<0||px>=W||py>=H)continue;k++;if(bin[py*W+px])n++}return k?n/k:0};
+ // upside-down sheet? the extra orientation mark sits at left-middle; if it shows up on the right, rotate 180°
+ if(ratio({x:790,y:530})>.6&&ratio({x:60,y:530})<.3){mk=[mk[3],mk[2],mk[1],mk[0]];h=homography(MK,mk)}
  const pick=vals=>{const hit=vals.map((v,i)=>v>.45?i:-1).filter(i=>i>=0);return hit.length===1?hit[0]:hit.length?-2:-1};
  let id='';for(let r=0;r<5;r++){const p=pick(IDB.filter(b=>b.r===r).map(ratio));id+=p>=0?p:'?'}
  const len=keyLen(),wrong=[];let score=0,graded=0,str='';
@@ -329,15 +349,17 @@ $('demo').onclick=()=>{
  im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(buildSVG(fill));
 };
 
-// ========== 8. live camera with alignment + lighting checker ==========
+// ========== 8. live camera: finds the sheet by its 4 corner marks, lights each one, auto-captures ==========
 let stream=null,track=null,camTimer=0,okN=0,missN=0,lastC=null,armed=true,busy=false,torch=false;
 const dc=document.createElement('canvas'),dx=dc.getContext('2d',{willReadFrequently:true});
 async function openCam(){
  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false})}
  catch(e){alert('Camera is not available here. Open the page over HTTPS in your browser, allow camera access, or use “Upload photo”.');return}
  $('cam').classList.remove('hide');const v=$('vid');v.srcObject=stream;
- track=stream.getVideoTracks()[0];try{$('camTorch').hidden=!track.getCapabilities().torch}catch(e){}
- const fit=()=>{const vw=v.videoWidth||3,vh=v.videoHeight||4,s=Math.min((innerWidth-20)/vw,innerHeight*.6/vh),b=$('camBox');b.style.width=vw*s+'px';b.style.height=vh*s+'px'};
+ track=stream.getVideoTracks()[0];
+ try{$('camTorch').hidden=!track.getCapabilities().torch}catch(e){}
+ try{track.applyConstraints({advanced:[{focusMode:'continuous'}]}).catch(()=>{})}catch(e){}
+ const fit=()=>{const vw=v.videoWidth||3,vh=v.videoHeight||4,k=Math.min((innerWidth-20)/vw,innerHeight*.7/vh),b=$('camBox');b.style.width=vw*k+'px';b.style.height=vh*k+'px'};
  v.onloadedmetadata=fit;fit();await v.play().catch(()=>{});
  okN=0;missN=0;lastC=null;armed=true;busy=false;$('camLast').textContent='';
  camTimer=setInterval(tick,200);
@@ -346,40 +368,44 @@ function closeCam(){clearInterval(camTimer);if(stream)stream.getTracks().forEach
 function shoot(){
  const v=$('vid');if(!v.videoWidth||busy)return;busy=true;
  const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);
- $('camLast').textContent=scan(c);armed=false;okN=0;lastC=null;busy=false;
+ const r=scan(c);$('camLast').textContent=r;armed=r.startsWith('⚠ Corners');okN=0;lastC=null;busy=false;
  try{navigator.vibrate&&navigator.vibrate(80)}catch(e){}
 }
 function tick(){
  const v=$('vid');if(busy||!stream||!v.videoWidth)return;
- const s=480/Math.max(v.videoWidth,v.videoHeight),W=Math.round(v.videoWidth*s),H=Math.round(v.videoHeight*s);
+ const k=480/Math.max(v.videoWidth,v.videoHeight),W=Math.round(v.videoWidth*k),H=Math.round(v.videoHeight*k);
  dc.width=W;dc.height=H;dx.drawImage(v,0,0,W,H);
  const d=dx.getImageData(0,0,W,H).data,g=new Uint8Array(W*H),hist=new Array(256).fill(0);let sat=0;
  for(let i=0;i<W*H;i++){const y=(d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11)|0;g[i]=y;hist[y]++;if(y>=250)sat++}
  let c=0,p80=255;for(let i=0;i<256;i++){c+=hist[i];if(c>=W*H*.8){p80=i;break}}
- const th=otsu(g),bin=new Uint8Array(W*H);for(let i=0;i<W*H;i++)bin[i]=g[i]<th?1:0;
- const mk=findMarkers(bin,W,H),found=mk.every(m=>m)&&new Set(mk.map(m=>m.join())).size===4;
- const gh=Math.min(H*.88,W*.9/.777),gw=gh*.777,gx=(W-gw)/2,gy=(H-gh)/2,bs=gw*.085;
- const T=[[gx,gy],[gx+gw,gy],[gx,gy+gh],[gx+gw,gy+gh]];
- const lit=T.map((t,i)=>!!mk[i]&&Math.abs(mk[i][0]-t[0])<bs&&Math.abs(mk[i][1]-t[1])<bs),nl=lit.filter(Boolean).length;
- let msg='',ok=false;
+ const{q,n}=findQuad(adapt(g,W,H),W,H);
+ let msg='',ok=false,go=false;
  if(p80<95)msg='Too dark: add light or tap 💡';
  else if(sat/(W*H)>.12)msg='Glare: tilt the sheet away from the light';
- else if(nl<4)msg=`Put each black corner square inside its box (${nl}/4)`;
- else ok=true;
- let go=false;
+ else if(!q)msg=n<4?`Found ${Math.min(n,4)}/4 corner squares. Show the whole sheet`:'Hold the sheet upright (portrait) and flat';
+ else{
+  const wt=dd(q[0],q[1]),wb=dd(q[2],q[3]),hl=dd(q[0],q[2]),hr=dd(q[1],q[3]),aw=(wt+wb)/2,ah=(hl+hr)/2;
+  if(aw*ah<W*H*.28)msg='Move closer until the sheet fills the screen';
+  else if(q.some(p=>p[0]<W*.03||p[1]<H*.03||p[0]>W*.97||p[1]>H*.97))msg='Move back a little';
+  else if(Math.abs(wt-wb)/aw>.12||Math.abs(hl-hr)/ah>.12)msg='Hold the phone flat above the sheet';
+  else ok=true;
+ }
  if(ok){
-  const cx=mk.reduce((t,m)=>t+m[0],0)/4/W,cy=mk.reduce((t,m)=>t+m[1],0)/4/H,moved=lastC?Math.hypot(cx-lastC[0],cy-lastC[1]):1;
-  lastC=[cx,cy];okN=moved<.02?okN+1:1;missN=0;
-  if(!armed)msg='✓ Done. Show the next sheet';else if(okN>=4)go=true;else msg='All 4 corners lit. Hold still…';
- }else{okN=0;lastC=null;if(nl<2&&++missN>=3)armed=true}
+  const cx=q.reduce((t,m)=>t+m[0],0)/4/W,cy=q.reduce((t,m)=>t+m[1],0)/4/H,moved=lastC?Math.hypot(cx-lastC[0],cy-lastC[1]):1;
+  lastC=[cx,cy];okN=moved<.015?okN+1:1;missN=0;
+  if(!armed)msg='✓ Done. Show the next sheet';else if(okN>=4)go=true;else msg='All 4 corners locked. Hold still…';
+ }else{okN=0;lastC=null;if(!q&&++missN>=3)armed=true}
  const o=$('ov'),oc=o.getContext('2d');if(o.width!==W||o.height!==H){o.width=W;o.height=H}
  oc.clearRect(0,0,W,H);
- T.forEach((t,i)=>{
-  oc.lineWidth=lit[i]?5:3;oc.strokeStyle=lit[i]?'#22c55e':'#f87171';
-  if(lit[i]){oc.fillStyle='rgba(34,197,94,.35)';oc.fillRect(t[0]-bs,t[1]-bs,2*bs,2*bs)}
-  oc.strokeRect(t[0]-bs,t[1]-bs,2*bs,2*bs);
-  if(mk[i]){oc.fillStyle=lit[i]?'#22c55e':'#f87171';oc.beginPath();oc.arc(mk[i][0],mk[i][1],5,0,7);oc.fill()}
- });
+ // faint guide: roughly how big the sheet should be
+ const gh=Math.min(H*.9,W*.94/.777),gw=gh*.777,gx=(W-gw)/2,gy=(H-gh)/2,L=gw*.12;
+ oc.strokeStyle='rgba(255,255,255,.55)';oc.lineWidth=3;oc.beginPath();
+ [[gx,gy,1,1],[gx+gw,gy,-1,1],[gx,gy+gh,1,-1],[gx+gw,gy+gh,-1,-1]].forEach(([x,y,a,b])=>{oc.moveTo(x+a*L,y);oc.lineTo(x,y);oc.lineTo(x,y+b*L)});oc.stroke();
+ if(q){
+  const col=ok?'#22c55e':'#f59e0b';oc.strokeStyle=col;oc.lineWidth=3;oc.beginPath();
+  [0,1,3,2].forEach((i,j)=>j?oc.lineTo(q[i][0],q[i][1]):oc.moveTo(q[i][0],q[i][1]));oc.closePath();oc.stroke();
+  q.forEach(m=>{const b=Math.max(9,m[2]*1.7);oc.lineWidth=ok?5:3;oc.fillStyle=ok?'rgba(34,197,94,.4)':'rgba(245,158,11,.3)';oc.fillRect(m[0]-b,m[1]-b,2*b,2*b);oc.strokeRect(m[0]-b,m[1]-b,2*b,2*b)});
+ }
  const cm=$('camMsg');cm.textContent=go?'📸 Capturing…':msg;cm.className=ok?'ok':'';
  if(go)shoot();
 }
