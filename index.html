@@ -36,6 +36,13 @@ small,.mut{color:var(--mut)}
 .bars{display:flex;gap:10px;align-items:flex-end;height:96px;margin-top:12px}
 .bar{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:12px;gap:2px}
 .bar div{width:100%;background:var(--ac);border-radius:4px 4px 0 0;min-height:2px}
+.btn.ghost{background:transparent;color:var(--ac)}
+#cam{position:fixed;inset:0;z-index:50;background:#000;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:max(10px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bottom))}
+#camBox{position:relative;width:300px;height:400px}
+#camBox video,#ov{position:absolute;inset:0;width:100%;height:100%;border-radius:10px}
+#camMsg{font:700 17px/1.3 system-ui,sans-serif;padding:6px 16px;border-radius:99px;background:#b45309;text-align:center}
+#camMsg.ok{background:#16a34a}
+#camLast{font:600 15px system-ui,sans-serif;min-height:22px;text-align:center}
 #printArea{display:none}
 @page{size:A4;margin:0}
 @media print{
@@ -53,7 +60,7 @@ small,.mut{color:var(--mut)}
 </style></head><body><main>
 <div class="top"><h1>Bubble Sheet Maker &amp; Scanner</h1><div class="row"><span id="mode" class="pill"></span><button class="ghost" id="theme" title="Light / dark">◐ Theme</button></div></div>
 <div id="auth" class="card hide"></div>
-<div class="tabs"><button id="t1">1 · Sheet</button><button id="t2">2 · Students</button><button id="t3">3 · Scan</button></div>
+<div class="tabs"><button id="t1">1 · Sheet</button><button id="t2">2 · Students</button><button id="t3">3 · Quizzes</button></div>
 
 <div class="card hide" id="classBar"><div class="row"><b>Class</b><select id="cls"></select><input id="newCls" type="text" placeholder="New class name"><button id="addCls">Add class</button><button class="ghost" id="delCls">Delete class</button></div></div>
 
@@ -74,28 +81,33 @@ small,.mut{color:var(--mut)}
 </section>
 
 <section id="scanTab" class="hide">
- <div class="card" id="keyStep">
-  <b>Step 1 · Answer key</b>
-  <p style="margin:4px 0 8px"><small>Paste your key as “1. A  2. B  3. C…”, one per line, or just “ABCDE…”. Up to 60 items. Tap any box below to change that answer.</small></p>
+ <div class="card" id="quizList"><div class="row" style="justify-content:space-between"><b>Quizzes in this class</b><button id="newQuiz">+ New quiz</button></div><div id="qlItems"></div></div>
+ <div class="card hide" id="keyStep">
+  <b id="keyTitle">New quiz</b>
+  <div class="row" style="margin:8px 0"><label>Quiz name <input id="quizName" type="text"></label></div>
+  <p style="margin:4px 0 8px"><small>Paste the answer key as “1. A  2. B  3. C…”, one per line, or just “ABCDE…”. Up to 60 items. Tap a box below to change it.</small></p>
   <textarea id="key" rows="5" placeholder="1. A&#10;2. C&#10;3. B&#10;..."></textarea>
   <div class="row" style="margin-top:8px"><button class="ghost" id="clr">Clear</button><span id="kcount" class="mut"></span></div>
   <div class="chips" id="chips"></div>
   <div class="bars" id="bars"></div>
-  <div class="row" style="margin-top:12px"><button id="next" disabled>Next →</button></div>
+  <div class="row" style="margin-top:12px"><button id="saveQuiz" disabled>Save quiz</button><button class="ghost" id="cancelKey">Cancel</button><button class="ghost hide" id="delQuiz">Delete quiz</button></div>
  </div>
- <div class="card hide" id="scanStep">
-  <div class="row" style="justify-content:space-between"><span id="keyInfo"></span><button class="ghost" id="editKey">Edit key</button></div>
-  <div class="row" style="margin-top:10px">
-   <label>Quiz name <input id="quiz" type="text" value="Quiz 1"></label>
-   <label class="btn">Take / choose photo<input id="file" type="file" accept="image/*" capture="environment" hidden></label>
-   <button class="ghost" id="demo">Self-test</button>
+ <div class="hide" id="quizView">
+  <div class="card">
+   <div class="row" style="justify-content:space-between"><b id="qvTitle"></b><span class="row"><button class="ghost sm" id="qvBack">← Quizzes</button><button class="ghost sm" id="qvEdit">Edit key</button></span></div>
+   <div class="row" style="margin-top:10px"><button id="camBtn">📷 Scan sheets</button><label class="btn ghost">Upload photo<input id="file" type="file" accept="image/*" hidden></label><button class="ghost" id="demo">Self-test</button></div>
+   <div id="out"></div>
   </div>
-  <div id="out"></div>
+  <canvas id="cv" width="10" height="10"></canvas>
+  <p><small>Last scan: green = correct, red = wrong, blue ring = correct answer missed, orange = blank/multiple.</small></p>
+  <div class="card"><b id="resHead">Results</b><div id="resList"></div></div>
  </div>
- <canvas id="cv" width="10" height="10"></canvas>
- <p><small>Green = correct, red = wrong, blue ring = correct answer missed, orange = blank/multiple. Photograph ONE cut-out sheet, flat and evenly lit, all 4 corner squares visible.</small></p>
- <div class="card"><b id="resHead">Results</b><div id="resList"></div></div>
 </section>
+<div id="cam" class="hide">
+ <div id="camBox"><video id="vid" playsinline muted></video><canvas id="ov"></canvas></div>
+ <div id="camMsg">Starting camera…</div><div id="camLast"></div>
+ <div class="row"><button id="camShot">Capture now</button><button class="ghost" id="camTorch" hidden>💡 Light</button><button class="ghost" id="camClose">Done</button></div>
+</div>
 </main>
 <div id="printArea"></div>
 <script>
@@ -142,7 +154,7 @@ function tab(n){['sheetTab','stuTab','scanTab'].forEach((id,i)=>$(id).classList.
 [0,1,2].forEach(i=>$('t'+(i+1)).onclick=()=>tab(i));
 
 // ========== 4. data layer (local OR Firebase) ==========
-const DB={classes:[],students:[],results:[]},cfgOn=!!FIREBASE_CONFIG.apiKey;
+const DB={classes:[],students:[],results:[],quizzes:[]},cfgOn=!!FIREBASE_CONFIG.apiKey;
 let fb=null,uid=null,unsubs=[],cur='';
 if(!cfgOn)try{Object.assign(DB,JSON.parse(localStorage.getItem('omr_db')||'{}'))}catch(e){}
 try{cur=localStorage.getItem('omr_cls')||''}catch(e){}
@@ -176,8 +188,8 @@ async function initFB(){
   const[A,Au,F]=await Promise.all([import(b+'firebase-app.js'),import(b+'firebase-auth.js'),import(b+'firebase-firestore.js')]);
   const app=A.initializeApp(FIREBASE_CONFIG);fb={Au,F,auth:Au.getAuth(app),db:F.getFirestore(app)};
   Au.onAuthStateChanged(fb.auth,u=>{
-   unsubs.forEach(f=>f());unsubs=[];uid=u?u.uid:null;DB.classes=[];DB.students=[];DB.results=[];
-   if(u)['classes','students','results'].forEach(c=>unsubs.push(F.onSnapshot(F.collection(fb.db,'users',u.uid,c),s=>{DB[c]=s.docs.map(d=>d.data());render()})));
+   unsubs.forEach(f=>f());unsubs=[];uid=u?u.uid:null;DB.classes=[];DB.students=[];DB.results=[];DB.quizzes=[];
+   if(u)['classes','students','results','quizzes'].forEach(c=>unsubs.push(F.onSnapshot(F.collection(fb.db,'users',u.uid,c),s=>{DB[c]=s.docs.map(d=>d.data());render()})));
    renderAuth();render();
   });
  }catch(e){$('auth').innerHTML='<small>Could not load Firebase. Check your config and internet connection.</small>'}
@@ -194,17 +206,21 @@ function render(){
  renderResults();
 }
 function renderResults(){
- const q=$('quiz').value.trim()||'Quiz 1',l=clsStudents(),Rs=DB.results.filter(r=>r.classId===cur&&r.quiz===q);
- $('resHead').textContent=`Results · ${q} (${Rs.length}/${l.length} scanned)`;
+ renderQuizzes();
+ const q=DB.quizzes.find(x=>x.id===curQ);
+ if(curQ&&(!q||q.classId!==cur)){curQ='';qview('quizList')}
+ if(!q)return;
+ const l=clsStudents(),Rs=DB.results.filter(r=>r.quizId===curQ);
+ $('resHead').textContent=`Results (${Rs.length}/${l.length} scanned)`;
  $('resList').innerHTML=l.length?l.map(s=>{const r=Rs.find(x=>x.studentId===s.id),p=r&&r.total?Math.round(r.score/r.total*100):0;
   return `<div class="li"><span class="id">${s.id}</span><span style="flex:0 0 36%">${esc(s.name)}</span><div class="rb"><i style="width:${p}%"></i></div><span style="min-width:64px;text-align:right">${r?r.score+'/'+r.total:'–'}</span></div>`}).join(''):'<small>Add students first.</small>';
 }
-$('quiz').oninput=renderResults;
 $('cls').onchange=e=>{cur=e.target.value;render()};
 $('addCls').onclick=async()=>{const n=$('newCls').value.trim();if(!n)return;const o={id:'c'+Date.now().toString(36),name:n};cur=o.id;await put('classes',o);$('newCls').value='';render()};
 $('delCls').onclick=async()=>{if(!cur||!confirm('Delete this class with its students and results?'))return;const id=cur;
  for(const s of DB.students.filter(s=>s.classId===id))await rm('students',s.id);
- for(const r of DB.results.filter(r=>r.classId===id))await rm('results',r.id);await rm('classes',id)};
+ for(const r of DB.results.filter(r=>r.classId===id))await rm('results',r.id);
+ for(const q of DB.quizzes.filter(q=>q.classId===id))await rm('quizzes',q.id);await rm('classes',id)};
 $('addStu').onclick=async()=>{
  if(!cur){alert('Create a class first.');return}
  const names=$('names').value.split('\n').map(s=>s.trim()).filter(Boolean);if(!names.length)return;
@@ -215,8 +231,8 @@ $('addStu').onclick=async()=>{
 };
 $('stuList').onclick=e=>{const b=e.target.closest('[data-rm]');if(b&&confirm('Remove this student?'))rm('students',b.dataset.rm)};
 
-// ========== 6. answer key ==========
-const AL='ABCDE';let KEY=Array(NQ).fill(null);
+// ========== 6. quizzes + answer key ==========
+const AL='ABCDE';let KEY=Array(NQ).fill(null),curQ='',editing='';
 function parseKey(t){
  const a=Array(NQ).fill(null),re=/(\d{1,3})\s*[\.\):\-=]?\s*([A-Ea-e])(?![A-Za-z])/g;let m,any=false;
  while((m=re.exec(t))){const q=+m[1];if(q>=1&&q<=NQ){a[q-1]=AL.indexOf(m[2].toUpperCase());any=true}}
@@ -224,21 +240,35 @@ function parseKey(t){
  return a}
 const keyLen=()=>KEY.reduce((l,v,i)=>v!==null?i+1:l,0),keyGot=()=>KEY.filter(v=>v!==null).length;
 const fmtKey=()=>KEY.map((v,i)=>v!==null?(i+1)+'. '+AL[v]:null).filter(Boolean).join('\n');
+const keyStr=()=>KEY.map(v=>v===null?'-':AL[v]).join(''),strKey=t=>Array.from({length:NQ},(_,i)=>{const k=AL.indexOf((t||'')[i]);return k<0?null:k});
 function renderKey(){
  const len=keyLen(),got=keyGot();
  $('kcount').textContent=len?`${got} answers · highest #${len}`+(got<len?` · ${len-got} missing`:''):'No answers yet';
  $('chips').innerHTML=Array.from({length:len},(_,i)=>`<div class="chip${KEY[i]===null?' e':''}" data-i="${i}"><i>${i+1}</i><b>${KEY[i]===null?'–':AL[KEY[i]]}</b></div>`).join('');
  const c=[0,0,0,0,0];KEY.forEach(v=>{if(v!==null)c[v]++});const mx=Math.max(1,...c);
  $('bars').innerHTML=len?c.map((n,i)=>`<div class="bar">${n}<div style="height:${Math.round(n/mx*60)}px"></div>${AL[i]}</div>`).join(''):'';
- $('next').disabled=!got;
- try{localStorage.setItem('omrkey',JSON.stringify(KEY))}catch(e){}
+ $('saveQuiz').disabled=!got;
 }
 $('key').oninput=()=>{KEY=parseKey($('key').value);renderKey()};
 $('chips').onclick=e=>{const c=e.target.closest('.chip');if(!c)return;const i=+c.dataset.i;KEY[i]=KEY[i]===null?0:KEY[i]===4?null:KEY[i]+1;$('key').value=fmtKey();renderKey()};
 $('clr').onclick=()=>{$('key').value='';KEY=Array(NQ).fill(null);renderKey()};
-$('next').onclick=()=>{$('keyInfo').innerHTML=`<b>Key ready</b> · ${keyGot()} answers (1–${keyLen()})`;$('keyStep').classList.add('hide');$('scanStep').classList.remove('hide')};
-$('editKey').onclick=()=>{$('scanStep').classList.add('hide');$('keyStep').classList.remove('hide')};
-try{const s=JSON.parse(localStorage.getItem('omrkey')||'null');if(Array.isArray(s)&&s.length===NQ){KEY=s;$('key').value=fmtKey()}}catch(e){}
+function qview(v){['quizList','keyStep','quizView'].forEach(id=>$(id).classList.toggle('hide',id!==v))}
+function renderQuizzes(){
+ const l=DB.quizzes.filter(q=>q.classId===cur).sort((a,b)=>b.ts-a.ts),n=clsStudents().length;
+ $('qlItems').innerHTML=l.length?l.map(q=>{const done=DB.results.filter(r=>r.quizId===q.id).length,cnt=[...q.key].filter(c=>c!=='-').length;
+  return `<div class="li" data-q="${q.id}" style="cursor:pointer"><span style="flex:1"><b>${esc(q.name)}</b><br><small>${cnt} items · ${done}/${n} scanned</small></span><button class="sm">Open</button></div>`}).join(''):'<small>No quizzes yet. Press “+ New quiz” and paste the answer key once. It will be available on every device you sign in on.</small>';
+}
+$('qlItems').onclick=e=>{const r=e.target.closest('[data-q]');if(r)openQuiz(r.dataset.q)};
+function openQuiz(id){const q=DB.quizzes.find(x=>x.id===id);if(!q)return;curQ=id;KEY=strKey(q.key);$('qvTitle').textContent=q.name;$('out').textContent='';qview('quizView');renderResults()}
+$('newQuiz').onclick=()=>{if(!cur){alert('Create a class first (Students tab).');return}editing='';KEY=Array(NQ).fill(null);$('key').value='';$('quizName').value='Quiz '+(DB.quizzes.filter(q=>q.classId===cur).length+1);$('keyTitle').textContent='New quiz';$('delQuiz').classList.add('hide');renderKey();qview('keyStep')};
+$('qvEdit').onclick=()=>{const q=DB.quizzes.find(x=>x.id===curQ);if(!q)return;editing=curQ;KEY=strKey(q.key);$('key').value=fmtKey();$('quizName').value=q.name;$('keyTitle').textContent='Edit quiz';$('delQuiz').classList.remove('hide');renderKey();qview('keyStep')};
+$('qvBack').onclick=()=>{curQ='';qview('quizList');render()};
+$('cancelKey').onclick=()=>qview(editing?'quizView':'quizList');
+$('saveQuiz').onclick=async()=>{
+ const old=DB.quizzes.find(x=>x.id===editing),o={id:editing||'q'+Date.now().toString(36),classId:old?old.classId:cur,name:$('quizName').value.trim()||'Quiz',key:keyStr(),ts:old?old.ts:Date.now()};
+ await put('quizzes',o);const i=DB.quizzes.findIndex(x=>x.id===o.id);if(i<0)DB.quizzes.push(o);else DB.quizzes[i]=o;openQuiz(o.id)};
+$('delQuiz').onclick=async()=>{if(!editing||!confirm('Delete this quiz and its results?'))return;const id=editing;
+ for(const r of DB.results.filter(r=>r.quizId===id))await rm('results',r.id);await rm('quizzes',id);curQ='';editing='';qview('quizList');render()};
 
 // ========== 7. scanner ==========
 function homography(src,dst){
@@ -260,17 +290,17 @@ function findMarkers(bin,W,H){
   while(st.length){const q=st.pop(),x=q%W,y=(q/W)|0;a++;sx+=x;sy+=y;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
    for(const n of[q-1,q+1,q-W,q+W]){if(n<0||n>=W*H||seen[n]||!bin[n])continue;if((n===q-1&&x===0)||(n===q+1&&x===W-1))continue;seen[n]=1;st.push(n)}}
   const w=x1-x0+1,h=y1-y0+1;
-  if(w>W*.015&&w<W*.12&&h>W*.015&&h<W*.12&&w/h>.7&&w/h<1.4&&a/(w*h)>.8)cands.push([sx/a,sy/a]);}
+  if(w>W*.015&&w<W*.12&&h>W*.015&&h<W*.12&&w/h>.7&&w/h<1.4&&a/(w*h)>.8)cands.push([sx/a,sy/a,w]);}
  return[[0,0],[W,0],[0,H],[W,H]].map(t=>cands.reduce((b,c)=>(!b||Math.hypot(c[0]-t[0],c[1]-t[1])<Math.hypot(b[0]-t[0],b[1]-t[1]))?c:b,null));
 }
 function scan(img){
- const out=$('out'),sc=Math.min(1,1400/Math.max(img.width,img.height));
- cv.width=Math.round(img.width*sc);cv.height=Math.round(img.height*sc);ctx.drawImage(img,0,0,cv.width,cv.height);
+ const out=$('out'),iw=img.videoWidth||img.width,ih=img.videoHeight||img.height,sc=Math.min(1,1400/Math.max(iw,ih));
+ cv.width=Math.round(iw*sc);cv.height=Math.round(ih*sc);ctx.drawImage(img,0,0,cv.width,cv.height);
  const W=cv.width,H=cv.height,d=ctx.getImageData(0,0,W,H).data,g=new Uint8Array(W*H);
  for(let i=0;i<W*H;i++)g[i]=(d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11)|0;
  const th=otsu(g),bin=new Uint8Array(W*H);for(let i=0;i<W*H;i++)bin[i]=g[i]<th?1:0;
  const mk=findMarkers(bin,W,H);
- if(mk.some(m=>!m)||new Set(mk.map(m=>m.join())).size<4){out.textContent='Could not find all 4 corner squares. Retake the photo with the whole sheet in view, upright.';return}
+ if(mk.some(m=>!m)||new Set(mk.map(m=>m.join())).size<4){out.textContent='Could not find all 4 corner squares. Retake with the whole sheet in view, upright.';return '⚠ Corners not clear, try again'}
  const h=homography(MK,mk),sx=Math.hypot(mk[1][0]-mk[0][0],mk[1][1]-mk[0][1])/(MK[1][0]-MK[0][0]),rr=Math.max(2,Math.round(R*.55*sx));
  const ratio=b=>{const[cx,cy]=map(h,b.x,b.y);let n=0,k=0;
   for(let y=-rr;y<=rr;y++)for(let x=-rr;x<=rr;x++){if(x*x+y*y>rr*rr)continue;const px=Math.round(cx+x),py=Math.round(cy+y);
@@ -283,11 +313,12 @@ function scan(img){
   if(p>=0){if(kc===null)ring(bs[p],'#2563eb',1);else if(p===kc){score++;graded++;ring(bs[p],'#16a34a',1)}else{graded++;wrong.push((i+1)+AL[p]+'→'+AL[kc]);ring(bs[p],'#dc2626',1);ring(bs[kc],'#2563eb')}}
   else if(i<len){if(kc!==null){graded++;ring(bs[kc],'#2563eb')}bs.forEach(b=>ring(b,'#f59e0b'))}
   str+=p>=0?AL[p]:p===-2?'*':'.';}
- const q=$('quiz').value.trim()||'Quiz 1',st=DB.students.find(s=>s.id===id&&s.classId===cur)||DB.students.find(s=>s.id===id);
- let who;
- if(st){put('results',{id:'r_'+id+'_'+encodeURIComponent(q),quiz:q,studentId:id,classId:st.classId,name:st.name,score,total:graded,answers:str,ts:Date.now()});who=`Student: ${st.name} · saved to “${q}”\n`}
- else who=`Student ID ${id} isn’t in your list, so nothing was saved.\n`;
+ const qz=DB.quizzes.find(x=>x.id===curQ),st=DB.students.find(s=>s.id===id&&s.classId===cur);
+ let who,res;
+ if(st&&qz){put('results',{id:'r_'+id+'_'+qz.id,quizId:qz.id,quiz:qz.name,studentId:id,classId:cur,name:st.name,score,total:graded,answers:str,ts:Date.now()});who=`Student: ${st.name} · saved to “${qz.name}”\n`;res=`✓ ${st.name} · ${score}/${graded}`}
+ else{who=`Student ID ${id} isn’t in this class, so nothing was saved.\n`;res=`⚠ ID ${id} not in this class · ${score}/${graded}`}
  out.textContent=`${who}Score: ${score} / ${graded}  (${graded?Math.round(score/graded*100):0}%)\nRead: ${str.replace(/(.{10})/g,'$1 ')}\n(. = blank, * = multiple marks)\nWrong (answered→key): ${wrong.join(', ')||'none'}`;
+ return res;
 }
 $('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>scan(im);im.src=URL.createObjectURL(f);e.target.value=''};
 $('demo').onclick=()=>{
@@ -298,6 +329,63 @@ $('demo').onclick=()=>{
  im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(buildSVG(fill));
 };
 
-// ========== 8. start ==========
+// ========== 8. live camera with alignment + lighting checker ==========
+let stream=null,track=null,camTimer=0,okN=0,missN=0,lastC=null,armed=true,busy=false,torch=false;
+const dc=document.createElement('canvas'),dx=dc.getContext('2d',{willReadFrequently:true});
+async function openCam(){
+ try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false})}
+ catch(e){alert('Camera is not available here. Open the page over HTTPS in your browser, allow camera access, or use “Upload photo”.');return}
+ $('cam').classList.remove('hide');const v=$('vid');v.srcObject=stream;
+ track=stream.getVideoTracks()[0];try{$('camTorch').hidden=!track.getCapabilities().torch}catch(e){}
+ const fit=()=>{const vw=v.videoWidth||3,vh=v.videoHeight||4,s=Math.min((innerWidth-20)/vw,innerHeight*.6/vh),b=$('camBox');b.style.width=vw*s+'px';b.style.height=vh*s+'px'};
+ v.onloadedmetadata=fit;fit();await v.play().catch(()=>{});
+ okN=0;missN=0;lastC=null;armed=true;busy=false;$('camLast').textContent='';
+ camTimer=setInterval(tick,200);
+}
+function closeCam(){clearInterval(camTimer);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$('cam').classList.add('hide');render()}
+function shoot(){
+ const v=$('vid');if(!v.videoWidth||busy)return;busy=true;
+ const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);
+ $('camLast').textContent=scan(c);armed=false;okN=0;lastC=null;busy=false;
+ try{navigator.vibrate&&navigator.vibrate(80)}catch(e){}
+}
+function tick(){
+ const v=$('vid');if(busy||!stream||!v.videoWidth)return;
+ const s=480/Math.max(v.videoWidth,v.videoHeight),W=Math.round(v.videoWidth*s),H=Math.round(v.videoHeight*s);
+ dc.width=W;dc.height=H;dx.drawImage(v,0,0,W,H);
+ const d=dx.getImageData(0,0,W,H).data,g=new Uint8Array(W*H),hist=new Array(256).fill(0);let sat=0;
+ for(let i=0;i<W*H;i++){const y=(d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11)|0;g[i]=y;hist[y]++;if(y>=250)sat++}
+ let c=0,p80=255;for(let i=0;i<256;i++){c+=hist[i];if(c>=W*H*.8){p80=i;break}}
+ const th=otsu(g),bin=new Uint8Array(W*H);for(let i=0;i<W*H;i++)bin[i]=g[i]<th?1:0;
+ const mk=findMarkers(bin,W,H),found=mk.every(m=>m)&&new Set(mk.map(m=>m.join())).size===4;
+ const gh=Math.min(H*.88,W*.9/.777),gw=gh*.777,gx=(W-gw)/2,gy=(H-gh)/2,bs=gw*.085;
+ const T=[[gx,gy],[gx+gw,gy],[gx,gy+gh],[gx+gw,gy+gh]];
+ const lit=T.map((t,i)=>!!mk[i]&&Math.abs(mk[i][0]-t[0])<bs&&Math.abs(mk[i][1]-t[1])<bs),nl=lit.filter(Boolean).length;
+ let msg='',ok=false;
+ if(p80<95)msg='Too dark: add light or tap 💡';
+ else if(sat/(W*H)>.12)msg='Glare: tilt the sheet away from the light';
+ else if(nl<4)msg=`Put each black corner square inside its box (${nl}/4)`;
+ else ok=true;
+ let go=false;
+ if(ok){
+  const cx=mk.reduce((t,m)=>t+m[0],0)/4/W,cy=mk.reduce((t,m)=>t+m[1],0)/4/H,moved=lastC?Math.hypot(cx-lastC[0],cy-lastC[1]):1;
+  lastC=[cx,cy];okN=moved<.02?okN+1:1;missN=0;
+  if(!armed)msg='✓ Done. Show the next sheet';else if(okN>=4)go=true;else msg='All 4 corners lit. Hold still…';
+ }else{okN=0;lastC=null;if(nl<2&&++missN>=3)armed=true}
+ const o=$('ov'),oc=o.getContext('2d');if(o.width!==W||o.height!==H){o.width=W;o.height=H}
+ oc.clearRect(0,0,W,H);
+ T.forEach((t,i)=>{
+  oc.lineWidth=lit[i]?5:3;oc.strokeStyle=lit[i]?'#22c55e':'#f87171';
+  if(lit[i]){oc.fillStyle='rgba(34,197,94,.35)';oc.fillRect(t[0]-bs,t[1]-bs,2*bs,2*bs)}
+  oc.strokeRect(t[0]-bs,t[1]-bs,2*bs,2*bs);
+  if(mk[i]){oc.fillStyle=lit[i]?'#22c55e':'#f87171';oc.beginPath();oc.arc(mk[i][0],mk[i][1],5,0,7);oc.fill()}
+ });
+ const cm=$('camMsg');cm.textContent=go?'📸 Capturing…':msg;cm.className=ok?'ok':'';
+ if(go)shoot();
+}
+$('camBtn').onclick=openCam;$('camClose').onclick=closeCam;$('camShot').onclick=shoot;
+$('camTorch').onclick=()=>{torch=!torch;track.applyConstraints({advanced:[{torch}]}).catch(()=>{})};
+
+// ========== 9. start ==========
 renderKey();tab(0);render();initFB();
 </script></body></html>
