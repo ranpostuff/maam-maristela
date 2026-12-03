@@ -100,7 +100,14 @@ small,.mut{color:var(--mut)}
 <div id="printArea"></div>
 <script>
 // ========== 1. FIREBASE CONFIG (leave apiKey empty = local mode, saved in this browser) ==========
-const FIREBASE_CONFIG={apiKey:"",authDomain:"",projectId:"",storageBucket:"",messagingSenderId:"",appId:""};
+const FIREBASE_CONFIG={
+  apiKey:"AIzaSyDcut9Jet-DlwsZLo9WtOhqKp_77aciDE4",
+  authDomain:"maam-maristela.firebaseapp.com",
+  projectId:"maam-maristela",
+  storageBucket:"maam-maristela.firebasestorage.app",
+  messagingSenderId:"874374066308",
+  appId:"1:874374066308:web:266bf6b12d8c902e6052d1"
+};
 
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
